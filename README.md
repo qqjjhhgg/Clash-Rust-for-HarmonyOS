@@ -1,4 +1,4 @@
-# Clash Rust
+# Clash Rust for HarmonyOS
 
 [中文](#中文介绍) | [English](#english)
 
@@ -7,7 +7,7 @@
 <a id="中文介绍"></a>
 ## 中文介绍
 
-**Clash Rust** 是一款使用 **Rust** 重建 **Clash Meta (Mihomo)** 核心能力的**鸿蒙（HarmonyOS）原生网络代理客户端**，面向 ARM64 架构的鸿蒙手机与平板设计，支持通过侧载（自签名 HAP）安装使用。
+**Clash Rust for HarmonyOS** 是一款使用 **Rust** 重建 **Clash Meta (Mihomo)** 核心能力的**鸿蒙（HarmonyOS）原生网络代理客户端**，面向 ARM64 架构的鸿蒙手机与平板设计，支持通过侧载（自签名 HAP）安装使用。
 
 - **当前版本**：`0.2.0`（试验版）
 - **目标平台**：HarmonyOS ARM64 手机 / 平板（最低兼容 API 12，编译与目标版本 `26.0.1`）
@@ -88,7 +88,7 @@ cargo test --locked --manifest-path core/Cargo.toml
 <a id="english"></a>
 ## English
 
-**Clash Rust** is a **native HarmonyOS proxy client** that rebuilds core **Clash Meta (Mihomo)** capabilities in **Rust**, designed for **sideloading** on ARM64 HarmonyOS smartphones and tablets.
+**Clash Rust for HarmonyOS** is a **native HarmonyOS proxy client** that rebuilds core **Clash Meta (Mihomo)** capabilities in **Rust**, designed for **sideloading** on ARM64 HarmonyOS smartphones and tablets.
 
 - **Current Version**: `0.2.0` (Experimental)
 - **Target Platform**: HarmonyOS ARM64 phones & tablets (min compatible API 12, compile & target SDK `26.0.1`)
