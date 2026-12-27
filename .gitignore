@@ -1,0 +1,17 @@
+**/build/
+**/.hvigor/
+**/.idea/
+**/oh_modules/
+**/target/
+local.properties
+*.p7b
+*.p12
+*.cer
+*.csr
+*.jks
+*.hap
+*.yaml
+*.yml
+build-profile.json5.local
+
+.sign/
