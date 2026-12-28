@@ -3,6 +3,8 @@ import { Want } from '@kit.AbilityKit';
 import { callCore } from 'libclashrust.so';
 import { BUNDLE, PROFILE, STATUS, REQUEST, Settings, Choice, Command, Live, copyChoice, read, write, remove } from '../Store';
 
+import { NOTICE, EXAMPLE } from '../Review';
+
 interface Source { key: string; url: string }
 interface Group { name: string; kind: string; members: string[]; probe: boolean; interval: number }
 interface Summary { total: number; nodes: string[]; protocols: string[]; sources: Source[]; rules: number; groups: Group[] }
@@ -33,6 +35,12 @@ async function fetchText(url: string): Promise<string> {
 @Entry
 @Component
 struct Index {
+  @State notice: boolean = false;
+  @State consented: boolean = false;
+  @State example: boolean = false;
+  private original?: Settings;
+  private action: string = '';
+  private scroller: Scroller = new Scroller();
   @State url: string = '';
   @State message: string = '粘贴 HTTPS 订阅地址以读取节点。';
   @State nodes: string[] = [];
@@ -64,6 +72,7 @@ struct Index {
 
   aboutToAppear(): void {
     this.dir = this.getUIContext().getHostContext()!.filesDir;
+    this.consented = read(this.dir + '/network-consent.txt') === '1';
     try {
       const saved = read(this.dir + PROFILE);
       if (saved) { this.load(JSON.parse(saved) as Settings); }
@@ -182,6 +191,11 @@ struct Index {
           const err = callCore(1, -1, payload);
           if (err) { this.message = err; return; }
         }
+        if (this.example) {
+          this.reflect(cmd);
+          this.message = '仅预览本次选择，退出示例后恢复原配置。';
+          return;
+        }
         write(this.dir + PROFILE, payload);
         this.reflect(cmd);
         this.message = '已保存，下次启动时生效。';
@@ -215,7 +229,81 @@ struct Index {
     } catch { this.message = '无法调用 Rust 内核。'; }
   }
 
+  private showNotice(action: string = ''): void {
+    this.action = action;
+    this.notice = true;
+  }
+
+  private allowNetwork(action: string): boolean {
+    if (this.example) { return false; }
+    if (this.consented) { return true; }
+    this.showNotice(action);
+    return false;
+  }
+
+  private acceptNetwork(): void {
+    try {
+      write(this.dir + '/network-consent.txt', '1');
+      this.consented = true;
+      this.notice = false;
+      const request = this.action;
+      this.action = '';
+      if (request === 'import') { this.update(); }
+      else if (request === 'rules') { this.downloadRules(); }
+      else if (request === 'start') { this.start(); }
+    } catch {
+      this.notice = false;
+      this.message = '未能保存选择，请重试。';
+    }
+  }
+
+  private withdraw(): void {
+    if (this.active || this.pending || this.busy) { return; }
+    try {
+      remove(this.dir + '/network-consent.txt');
+      this.consented = false;
+      this.message = '已撤回同意，未删除本地配置。';
+    } catch { this.message = '未能撤回，请重试。'; }
+    this.notice = false;
+  }
+
+  onBackPress(): boolean {
+    if (this.notice) { this.notice = false; this.action = ''; return true; }
+    if (this.example) { this.toggleExample(); return true; }
+    return false;
+  }
+
+  private toggleExample(): void {
+    if (this.active || this.busy || this.pending || this.waiting) { return; }
+    if (!this.example) {
+      const sample = new Settings();
+      sample.yaml = EXAMPLE;
+      this.original = this.data;
+      if (!this.load(sample)) { this.original = undefined; return; }
+      this.example = true;
+      this.message = '试选节点或切换模式，示例不会联网或覆盖你的配置。';
+    } else {
+      this.example = false;
+      const saved = this.original;
+      this.original = undefined;
+      if (saved && saved.yaml) { this.load(saved); }
+      else {
+        this.data = new Settings();
+        this.nodes = [];
+        this.groups = [];
+        this.sources = [];
+        this.sourceCount = 0;
+        this.total = 0;
+        this.rules = 0;
+        this.reflect(this.data);
+        this.message = '粘贴 HTTPS 订阅地址以读取节点。';
+      }
+    }
+    this.scroller.scrollEdge(Edge.Top);
+  }
+
   private async update(): Promise<void> {
+    if (!this.allowNetwork('import')) { return; }
     this.busy = true;
     try {
       const next = new Settings();
@@ -228,6 +316,7 @@ struct Index {
   }
 
   private async downloadRules(): Promise<void> {
+    if (!this.allowNetwork('rules')) { return; }
     this.busy = true;
     try {
       if (this.sources.length > 8) { throw new Error('limit'); }
@@ -247,6 +336,7 @@ struct Index {
   }
 
   private async start(): Promise<void> {
+    if (!this.allowNetwork('start')) { return; }
     this.busy = true;
     try {
       if (this.needsSets && this.mode === 0) {
@@ -280,6 +370,7 @@ struct Index {
   }
 
   private clearData(): void {
+    if (this.example || this.active || this.pending || this.busy) { return; }
     try { remove(this.dir + PROFILE); remove(this.dir + REQUEST); remove(this.dir + STATUS); } catch { this.message = '清除失败，请在系统设置中清除应用数据。'; return; }
     this.data = new Settings();
     this.reflect(this.data);
@@ -320,30 +411,82 @@ struct Index {
       .onClick(() => { if (this.mode !== index) { this.change(index); } })
   }
 
-  build() {
+  @Builder
+  privacyPage() {
     Scroll() {
+      Column({ space: 16 }) {
+        Row() {
+          Text('隐私与网络使用').fontSize(24).fontWeight(FontWeight.Bold).fontColor('#F3FAFF').layoutWeight(1)
+          Button('返回').fontColor('#A3F5DB').backgroundColor('#17364C')
+            .onClick(() => { this.notice = false; this.action = ''; })
+        }.width('100%')
+        Column({ space: 12 }) {
+          ForEach(NOTICE, (para: string, i: number) => {
+            Text(para).width('100%').fontSize(i % 2 === 0 ? 17 : 15)
+              .fontWeight(i % 2 === 0 ? FontWeight.Bold : FontWeight.Normal)
+              .fontColor(i % 2 === 0 ? '#155A63' : '#29485E').lineHeight(23)
+          })
+        }.padding(20).borderRadius(24).backgroundColor('#FFFFFF')
+        if (this.consented) {
+          Button(this.active ? '请先停止 VPN 再撤回同意' : '撤回联网同意')
+            .width('100%').height(46).backgroundColor('#17364C').fontColor('#FFE1D9')
+            .enabled(!this.active && !this.busy && !this.pending)
+            .onClick(() => { this.withdraw(); })
+        } else {
+          Button(this.action ? '同意并继续本次操作' : '同意联网使用').width('100%').height(48)
+            .fontColor('#0C2131').backgroundColor('#57E2BD').onClick(() => { this.acceptNetwork(); })
+          Button('暂不同意，返回').width('100%').height(44).backgroundColor('#17364C')
+            .onClick(() => { this.notice = false; this.action = ''; })
+        }
+      }.width('100%').constraintSize({ maxWidth: 600 }).padding(20)
+    }.width('100%').height('100%').align(Alignment.Top)
+  }
+
+  build() {
+    // Only the paint layer extends under system UI. The scroll viewport stays safe.
+    Stack() {
+      if (this.notice) {
+        this.privacyPage()
+      } else {
+        this.home()
+      }
+    }.width('100%').height('100%').backgroundColor($r('app.color.background'))
+      .expandSafeArea([SafeAreaType.SYSTEM, SafeAreaType.CUTOUT], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM, SafeAreaEdge.START, SafeAreaEdge.END])
+  }
+
+  @Builder
+  home() {
+    Scroll(this.scroller) {
       Column({ space: 18 }) {
         Row() {
           Text('Clash Rust').fontSize(28).fontWeight(FontWeight.Bold).fontColor('#F3FAFF')
           Blank()
-          Text('ARM64   /   0.2.0').fontSize(12).fontColor('#93B2CA')
+          Button('隐私说明').fontSize(14).fontColor('#BFD4E4').backgroundColor('#17364C').height(40)
+            .enabled(!this.busy && !this.pending).onClick(() => { this.showNotice(); })
         }.width('100%')
         Column({ space: 14 }) {
           Row({ space: 8 }) {
             Row().width(10).height(10).borderRadius(5).backgroundColor(this.active ? '#57E2BD' : '#95A8B9')
-            Text(this.active ? 'VPN 运行中' : this.pending ? '等待授权' : '未连接')
+            Text(this.example ? '离线示例' : this.active ? 'VPN 运行中' : this.pending ? '等待授权' : '未连接')
               .fontSize(22).fontWeight(FontWeight.Medium).fontColor('#F3FAFF')
+            Blank()
+            Text('v0.2.1').fontSize(13).fontColor('#93B2CA')
           }.width('100%')
           if (this.active) {
             Text('本次 TCP 连接     直连 ' + this.stats.direct + '     ·     代理 ' + this.stats.proxy)
               .width('100%').fontSize(14).fontColor('#83E6CC')
           }
           Text(this.message).fontSize(14).fontColor('#BFD4E4').width('100%').lineHeight(22)
+          if (this.example) {
+            Button('退出示例').width('100%').height(48).backgroundColor('#57E2BD')
+              .fontColor('#0C2131').fontWeight(FontWeight.Bold).onClick(() => { this.toggleExample(); })
+          } else {
           Button(this.active || this.pending ? '停止 VPN' : '启动 VPN')
             .width('100%').height(50).backgroundColor(this.active || this.pending ? '#FFB5A7' : '#57E2BD')
             .fontColor('#0C2131').fontWeight(FontWeight.Bold)
             .enabled(!this.busy && (this.active || this.pending || this.nodes.length > 0))
             .onClick(() => { if (this.active || this.pending) { this.stop(); } else { this.start(); } })
+          }
         }.padding(22).borderRadius(24).backgroundColor('#17364C')
 
         if (this.nodes.length > 0) {
@@ -401,6 +544,7 @@ struct Index {
           }.padding(20).backgroundColor('#FFFFFF').borderRadius(24).width('100%')
             .enabled(!this.busy && !this.pending && !this.waiting)
         }
+        if (!this.example) {
         Column({ space: 14 }) {
           Text('订阅配置').fontSize(18).fontWeight(FontWeight.Bold).width('100%').fontColor('#17364C')
           TextInput({ text: this.url, placeholder: 'https://…' }).type(InputType.Password)
@@ -415,14 +559,17 @@ struct Index {
           Text(this.active ? '停止 VPN 后可更换订阅。' :
             '仅导入可信订阅。自动加载其 HTTPS 规则集，按订阅地址测速。保存选择或启动时，凭据和规则写入应用私有目录。')
             .fontSize(13).fontColor('#526F80').lineHeight(20).width('100%')
-          Row({ space: 10 }) {
-            Button('内核自检').backgroundColor('#F1F5F8').fontColor('#155A63')
+          Button('体验离线示例').width('100%').backgroundColor('#E1F3EF').fontColor('#155A63')
+            .onClick(() => { this.toggleExample(); })
+          Row({ space: 4 }) {
+            Button('内核自检').layoutWeight(1).fontSize(14).backgroundColor('#F1F5F8').fontColor('#155A63')
               .onClick(() => { this.checkCore(); })
-            Button('清除本地配置').backgroundColor('#FFFFFF').fontColor('#A04442')
+            Button('清除本地配置').layoutWeight(1).fontSize(14).backgroundColor('#FFFFFF').fontColor('#A04442')
               .onClick(() => { this.clearData(); })
           }
         }.padding(22).backgroundColor('#FFFFFF').borderRadius(24).enabled(!this.active && !this.pending && !this.busy)
-      }.width('100%').constraintSize({ maxWidth: 600 }).padding({ left: 20, right: 20, top: 36, bottom: 40 })
-    }.width('100%').height('100%').backgroundColor('#0C2131').align(Alignment.Top)
+        }
+      }.width('100%').constraintSize({ maxWidth: 600 }).padding({ left: 20, right: 20, top: 22, bottom: 24 })
+    }.width('100%').height('100%').align(Alignment.Top)
   }
 }
