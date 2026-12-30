@@ -9,7 +9,7 @@
 
 **Clash Rust for HarmonyOS** 是一款使用 **Rust** 重建 **Clash Meta (Mihomo)** 核心能力的**鸿蒙（HarmonyOS）原生网络代理客户端**，面向 ARM64 架构的鸿蒙手机与平板设计，支持通过侧载（自签名 HAP）安装使用。
 
-- **当前版本**：`0.2.1`（试验版）
+- **当前版本**：`0.3.0`（试验版）
 - **目标平台**：HarmonyOS ARM64 手机 / 平板（最低兼容 API 12，编译与目标版本 `26.0.1`）
 - **应用包名**：`com.yl.clashrust`
 - **技术架构**：独立 **Rust** 内核负责 YAML 配置解析、规则分流、策略组选择、虚拟 DNS、TUN 与代理协议传输；**ArkTS** 负责订阅管理、交互界面与 `VpnExtensionAbility`；**C** 仅用于轻量化 N-API 桥接。
@@ -18,6 +18,10 @@
 
 - 点“体验离线示例”可试选节点，无需订阅或联网。退出示例后恢复原配置。首次读取订阅、更新规则集或启动 VPN 前会展示网络使用说明。在主页的“隐私说明”中可查看内容并在停止 VPN 后撤回同意。
 
+- **多配置管理与切换**：支持导入并保存多个 Clash 订阅配置，自定义名称、一键切换、覆盖更新当前配置、重命名、单条删除或清除全部配置；旧版本单配置升级后自动无损迁移，各配置独立保存路由模式与策略组节点选择。
+- **平板与手机自适应排版**：
+  - 平板宽屏（`>= 720 vp`）自动切换为**左右双栏独立滚动布局**（左栏常驻 VPN 状态与配置管理，右栏专注路由与策略组）；超宽平板（`>= 960 vp`）下节点以**双列卡片网格**展示并带延迟分级着色。
+  - 手机竖屏（`< 720 vp`）保留单栏紧凑布局，并在保存多个配置时于顶部显示横向快速切换条。
 - **协议支持**：支持常规 TLS 模式的 **VLESS**、**VMess AEAD**（`alterId: 0`，`AES-128-GCM`）、**Trojan**（TCP / WebSocket 传输），以及 **Hysteria2** 与 **Salamander**；支持独立 UDP 转发路径。
 - **规则分流**：支持 `DIRECT`、`REJECT`、`DOMAIN`、`DOMAIN-SUFFIX`、`DOMAIN-KEYWORD`、`IP-CIDR`、`IP-CIDR6`、`DST-PORT`、`domain` 类型的 YAML `RULE-SET` 与 `MATCH`（规则模式要求以 `MATCH` 结尾）。按订阅顺序匹配，规则缺失或无法解析时会明确报错。
 - **策略组与测速**：
@@ -74,6 +78,7 @@ cargo test --locked --manifest-path core/Cargo.toml
 
 ### 真机验证与更新说明
 
+- **v0.3.0**：新增多配置管理与一键切换（支持自定义名称、覆盖更新、重命名、单条删除、独立保存各配置策略选择及旧单配置自动迁移）；优化整体排版并适配平板比例（左右双栏独立滚动、超宽屏双列节点卡片与延迟分级着色、手机端快捷切换条）。
 - **v0.2.1** 修复状态栏和底部手势区白边，新增离线示例、联网说明和撤回入口。
 - **v0.2.0**：修复 VPN 运行时无法在线切换节点的问题；手动选择仅影响目标策略组；规则 / 全局 / 直连切换无需重启 VPN；新增自动测速、故障转移与 TCP 连接计数。
 - 在 HarmonyOS 7 平板（GEM-W00，API 26）上，v0.2.1 已验证安全区适配、离线操作和原配置恢复。VPN 启停、在线换节点、策略组测速和 HTTPS 分流的联网测试来自 v0.2.0。手机尚未实测。详见 [验证记录](./VERIFICATION.md)。
@@ -93,7 +98,7 @@ cargo test --locked --manifest-path core/Cargo.toml
 
 **Clash Rust for HarmonyOS** is a **native HarmonyOS proxy client** that rebuilds core **Clash Meta (Mihomo)** capabilities in **Rust**, designed for **sideloading** on ARM64 HarmonyOS smartphones and tablets.
 
-- **Current Version**: `0.2.1` (Experimental)
+- **Current Version**: `0.3.0` (Experimental)
 - **Target Platform**: HarmonyOS ARM64 phones & tablets (min compatible API 12, compile & target SDK `26.0.1`)
 - **Bundle Name**: `com.yl.clashrust`
 - **Architecture**: Standalone **Rust** core handles YAML configuration parsing, rule-based routing, proxy group selection, virtual DNS, TUN packet processing, and proxy transports; **ArkTS** powers subscription import, UI, and `VpnExtensionAbility`; **C** is used solely for thin N-API bridging.
@@ -102,6 +107,10 @@ cargo test --locked --manifest-path core/Cargo.toml
 
 - Try routing groups in the offline example without a subscription. Exiting restores the original settings. Review network use before the first request and withdraw consent from the privacy screen after stopping the VPN.
 
+- **Multi-Profile Management & Switching**: Save and switch between multiple Clash subscriptions with custom names, overwrite updates, inline rename, per-profile deletion, and automatic migration from legacy single-profile configs. Each profile independently preserves its routing mode and proxy group selections.
+- **Responsive Tablet & Phone Layout**:
+  - On tablets (`>= 720 vp`), switches to a **two-column split layout** with independent scrolling (left rail for VPN status & profile management, right pane for routing & proxy groups). Wide tablets (`>= 960 vp`) render nodes in a **2-column card grid** with color-coded latency badges.
+  - On phones (`< 720 vp`), uses a compact single-column layout with a quick horizontal profile switcher strip when multiple profiles are saved.
 - **Supported Protocols**: Standard TLS **VLESS**, **VMess AEAD** (`alterId: 0`, `AES-128-GCM`), **Trojan** (over TCP or WebSocket), and **Hysteria2** (with **Salamander** obfuscation), plus an independent UDP forwarding path.
 - **Rule-Based Routing**: Supports `DIRECT`, `REJECT`, `DOMAIN`, `DOMAIN-SUFFIX`, `DOMAIN-KEYWORD`, `IP-CIDR`, `IP-CIDR6`, `DST-PORT`, `domain`-type YAML `RULE-SET`, and `MATCH` (Rule mode requires a trailing `MATCH` rule). Rules are evaluated in subscription order; missing or invalid rules report explicit errors.
 - **Proxy Groups & Latency Probing**:
@@ -156,6 +165,7 @@ Replace the example paths with your local installation directories.
 
 ### Verification & Changelog
 
+- **v0.3.0**: Added multi-profile management and switching (custom names, overwrite updates, inline rename, per-profile deletion, independent per-profile routing choices, and legacy single-profile migration); redesigned layout for tablet aspect ratios (two-column independently scrollable workspace, 2-column node grid on wide tablets, color-coded latency badges, and compact phone quick-switcher).
 - **v0.2.1** Fixed white strips behind system bars. Added an offline example, network disclosure and consent controls.
 - **v0.2.0**: Fixed live node switching while VPN is active; isolated manual selection per proxy group; enabled seamless switching between Rule / Global / Direct modes without restarting VPN; added automatic latency probing (`url-test`), `fallback`, and TCP connection counting.
 - On a HarmonyOS 7 tablet (GEM-W00, API 26), v0.2.1 was tested for safe areas, offline controls and configuration restoration. Live VPN, node switching, latency checks and HTTPS routing were tested on v0.2.0. Phone testing is still pending. See [verification notes](./VERIFICATION.md).

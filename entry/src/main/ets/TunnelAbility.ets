@@ -1,7 +1,10 @@
 import { vpnExtension, VpnExtensionAbility, connection } from '@kit.NetworkKit';
 import { Want } from '@kit.AbilityKit';
 import { callCore } from 'libclashrust.so';
-import { BUNDLE, PROFILE, STATUS, REQUEST, Live, Command, Settings, Choice, copyChoice, read, write, remove } from './Store';
+import {
+  BUNDLE, PROFILE, STATUS, REQUEST, Live, Command, Settings, Choice,
+  copyChoice, profilePath, read, write, remove
+} from './Store';
 
 function route(address: string, family: number): connection.RouteInfo {
   return {
@@ -68,7 +71,11 @@ export default class TunnelAbility extends VpnExtensionAbility {
             copyChoice(before, this.live);
             try {
               copyChoice(this.settings, c);
-              write(dir + PROFILE, JSON.stringify(this.settings));
+              const serialized = JSON.stringify(this.settings);
+              write(dir + PROFILE, serialized);
+              if (this.settings.profileId) {
+                write(dir + profilePath(this.settings.profileId), serialized);
+              }
               copyChoice(this.live, c);
             } catch {
               copyChoice(this.settings, before);
